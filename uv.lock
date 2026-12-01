@@ -429,7 +429,7 @@ wheels = [
 
 [[package]]
 name = "pytask"
-version = "0.6.0"
+version = "0.7.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "click" },
@@ -440,11 +440,12 @@ dependencies = [
     { name = "pluggy" },
     { name = "rich" },
     { name = "sqlalchemy" },
+    { name = "typing-extensions" },
     { name = "universal-pathlib" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/f5/36/7a58333979ce598d0c81de5c0bd215dd37230aed26f77a88247fa064086a/pytask-0.6.0.tar.gz", hash = "sha256:c7c9f0f68e95646fade14bada5ef89cc8a48abf47fe5d47ab9b671d06abe8f93", size = 121274, upload-time = "2026-05-01T19:19:18.147Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/1c/3e/feb1c574c3634c411082ddc4a9c9c69e42f91619617cbb1e16c67458d870/pytask-0.7.0.tar.gz", hash = "sha256:4a9cf5452d8b50d92a3d429d9eb815688e89e21fb83de19012c90c7f019b661a", size = 125137, upload-time = "2026-11-22T14:42:27.044Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/d7/54/c30cb1d08258612ece1dfa72c6918998bebecb916c54fca6d806bc780f2b/pytask-0.6.0-py3-none-any.whl", hash = "sha256:cc4c31ead39f5c64be037640f7bf589b68bd0e87ea9e1a049ba86ceab42c9d13", size = 155678, upload-time = "2026-05-01T19:19:19.419Z" },
+    { url = "https://files.pythonhosted.org/packages/2d/e1/356cdba9e7e97c543dc722cafe75369475385f2d9bf70b30d92be605981b/pytask-0.7.0-py3-none-any.whl", hash = "sha256:af4234c934f3b2ba998787f5d6037d38a63856d444102fe57a6b96f651c6e36e", size = 159992, upload-time = "2026-11-22T14:42:25.974Z" },
 ]
 
 [[package]]
