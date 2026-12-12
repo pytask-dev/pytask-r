@@ -59,11 +59,11 @@ def collect_keyword_arguments(task: PTask) -> dict[str, Any]:
     kwargs: dict[str, Any] = {
         **tree_map(
             lambda x: str(x.path) if isinstance(x, PPathNode) else x.value,
-            task.depends_on,  # ty: ignore[invalid-argument-type]
+            task.depends_on,
         ),
         **tree_map(
             lambda x: str(x.path) if isinstance(x, PPathNode) else x.value,
-            task.produces,  # ty: ignore[invalid-argument-type]
+            task.produces,
         ),
     }
     kwargs.pop("_script")
