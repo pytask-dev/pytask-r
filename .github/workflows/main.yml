@@ -66,9 +66,6 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
           enable-cache: true
-      - name: Build Python dependencies before Rtools changes CMake on PATH
-        if: runner.os == 'Windows' && matrix.python-version == '3.15'
-        run: uv sync --group test
       - uses: r-lib/actions/setup-r@f9a764fea8d5c63df6ef9a5c7795bf7deb5d7e05 # v2
       - name: Install R packages
         run: Rscript -e 'install.packages(c("jsonlite", "yaml"), repos="https://cloud.r-project.org")'
@@ -88,3 +85,14 @@ jobs:
       - name: Upload test coverage reports to Codecov with GitHub Action
         if: matrix.coverage
         uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+
+  all-tests-passed:
+    name: All tests passed
+    needs: run-tests
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check test matrix result
+        env:
+          RESULT: ${{ needs.run-tests.result }}
+        run: test "$RESULT" = success
