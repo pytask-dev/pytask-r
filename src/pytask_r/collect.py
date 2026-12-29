@@ -78,9 +78,9 @@ def pytask_collect_task(
         config = session.config
         mark = _parse_r_mark(
             mark=marks[0],
-            default_options=config.get_value(OPTIONS),
-            default_serializer=config.get_value(SERIALIZER),
-            default_suffix=config.get_value(SUFFIX),
+            default_options=config[OPTIONS],
+            default_serializer=config[SERIALIZER],
+            default_suffix=config[SUFFIX],
         )
         script, options, _, suffix = r(**mark.kwargs)
 

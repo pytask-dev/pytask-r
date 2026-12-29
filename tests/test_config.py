@@ -4,17 +4,18 @@ import json
 import textwrap
 import tomllib
 import warnings
+from dataclasses import replace
 from typing import Any
 
 import pytest
 from pytask import Config
 from pytask import ExitCode
-from pytask import OptionKey
 from pytask import PytaskWarning
 from pytask import build
 from pytask import cli
 
 import pytask_r.config as r_config
+from pytask_r.config import SERIALIZER
 
 
 def test_marker_is_configured(tmp_path):
@@ -29,14 +30,12 @@ def test_default_plugin_config(tmp_path):
     assert session.config["plugins.r.suffix"] == ".json"
     assert session.config["plugins.r.options"] is None
 
-    view = session.config.for_plugin("r")
-    serializer = OptionKey("serializer", namespace="r")
-    assert serializer == "plugins.r.serializer"
-    assert view.get_value(serializer) == "json"
-    origin = view.get_origin(serializer)
+    view = session.settings
+    assert view[SERIALIZER] == "json"
+    origin = view.get_origin(SERIALIZER)
     assert origin is not None
     assert origin.layer == "default"
-    config_value = view.get_config_value("options")
+    config_value = view.get_config_value("plugins.r.options")
     assert config_value.key == "plugins.r.options"
     assert config_value.value is None
 
@@ -62,11 +61,11 @@ def test_canonical_plugin_config(tmp_path):
     assert session.config["plugins.r.suffix"] == ".custom"
     assert session.config["plugins.r.options"] == ["--vanilla", "1"]
 
-    view = session.config.for_plugin("r")
-    assert view.get_value("serializer") == "json"
-    assert view.get_value("suffix") == ".custom"
-    assert view.get_value("options") == ["--vanilla", "1"]
-    origin = view.get_origin("options")
+    view = session.settings
+    assert view.get_value("plugins.r.serializer") == "json"
+    assert view.get_value("plugins.r.suffix") == ".custom"
+    assert view.get_value("plugins.r.options") == ["--vanilla", "1"]
+    origin = view.get_origin("plugins.r.options")
     assert origin is not None
     assert origin.layer == "file"
 
@@ -217,7 +216,9 @@ def test_options_are_converted_once(tmp_path, monkeypatch):
         calls.append((value, layer))
         return convert(value, layer)
 
-    monkeypatch.setattr(r_config, "_convert_r_options", counting_converter)
+    monkeypatch.setattr(
+        r_config, "OPTIONS", replace(r_config.OPTIONS, converter=counting_converter)
+    )
     tmp_path.joinpath("pyproject.toml").write_text(
         textwrap.dedent(
             """

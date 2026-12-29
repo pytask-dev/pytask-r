@@ -6,14 +6,10 @@ from typing import Any
 
 from pytask import Config
 from pytask import ConfigSchema
-from pytask import OptionKey
+from pytask import Option
 from pytask import hookimpl
 
 from pytask_r.serialization import SERIALIZERS
-
-SERIALIZER: OptionKey[str] = OptionKey("serializer", namespace="r")
-SUFFIX: OptionKey[str] = OptionKey("suffix", namespace="r")
-OPTIONS: OptionKey[list[str] | None] = OptionKey("options", namespace="r")
 
 
 def _convert_r_serializer(value: Any, _layer: str) -> str:
@@ -34,33 +30,35 @@ def _convert_r_options(value: Any, _layer: str) -> list[str] | None:
     raise ValueError(msg)
 
 
+SERIALIZER = Option[str](
+    "plugins.r.serializer",
+    default="json",
+    type=str,
+    converter=_convert_r_serializer,
+    help="Default serializer for serialized R task data.",
+    aliases=("r_serializer",),
+)
+SUFFIX = Option[str](
+    "plugins.r.suffix",
+    default=".json",
+    type=str,
+    help="Default suffix for serialized R task data.",
+    aliases=("r_suffix",),
+)
+OPTIONS = Option[list[str] | None](
+    "plugins.r.options",
+    default=None,
+    type=list,
+    converter=_convert_r_options,
+    help="Default command-line options passed to Rscript.",
+    aliases=("r_options",),
+)
+
+
 @hookimpl
 def pytask_config_schema(schema: ConfigSchema) -> None:
     """Register typed configuration options for pytask-r."""
-    plugin_schema = schema.for_plugin("r")
-    plugin_schema.add_option(
-        SERIALIZER,
-        default="json",
-        type=str,
-        converter=_convert_r_serializer,
-        help="Default serializer for serialized R task data.",
-        aliases=("r_serializer",),
-    )
-    plugin_schema.add_option(
-        SUFFIX,
-        default=".json",
-        type=str,
-        help="Default suffix for serialized R task data.",
-        aliases=("r_suffix",),
-    )
-    plugin_schema.add_option(
-        OPTIONS,
-        default=None,
-        type=list,
-        converter=_convert_r_options,
-        help="Default command-line options passed to Rscript.",
-        aliases=("r_options",),
-    )
+    schema.register(SERIALIZER, SUFFIX, OPTIONS)
 
 
 @hookimpl
