@@ -217,12 +217,14 @@ def task_example(): ...
 
 You can influence the default behavior of pytask-r with configuration values.
 
+Configure them in the `[tool.pytask.plugins.r]` table of your `pyproject.toml`.
+
 **`r_serializer`**
 
 Use this option to change the default serializer.
 
 ```toml
-[tool.pytask.ini_options]
+[tool.pytask.plugins.r]
 r_serializer = "json"
 ```
 
@@ -232,7 +234,7 @@ Use this option to set the default suffix of the file which contains serialized 
 dependencies, products and more.
 
 ```toml
-[tool.pytask.ini_options]
+[tool.pytask.plugins.r]
 r_suffix = ".json"
 ```
 
@@ -241,9 +243,14 @@ r_suffix = ".json"
 Use this option to set default options for each task which are separated by whitespace.
 
 ```toml
-[tool.pytask.ini_options]
+[tool.pytask.plugins.r]
 r_options = ["--vanilla"]
 ```
+
+The legacy flat keys (`r_serializer`, `r_suffix`, `r_options`) in `[tool.pytask]` or
+`[tool.pytask.ini_options]` still work in pytask 0.8, but emit a deprecation warning and
+will be removed in pytask 0.9. Run `pytask config migrate` to move them into
+`[tool.pytask.plugins.r]`.
 
 ## Changes
 
