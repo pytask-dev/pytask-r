@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import shlex
 import subprocess
 import warnings
 from pathlib import Path
@@ -38,13 +39,14 @@ def run_r_script(
 ) -> None:
     """Run an R script."""
     cmd = ["Rscript", _script.as_posix(), *_options, str(_serialized)]
-    logger.info("Executing %s.", " ".join(cmd))
+    command = shlex.join(cmd)
+    logger.info("Executing %s.", command)
     try:
         subprocess.run(cmd, check=True)  # noqa: S603
     except subprocess.CalledProcessError as error:
         msg = (
-            f"Running R script '{_script.as_posix()}' failed with exit code "
-            f"{error.returncode}."
+            f"{_script.name} failed with exit code {error.returncode}.\n\n"
+            f"Command:\n{command}"
         )
         raise RuntimeError(msg) from error
 
