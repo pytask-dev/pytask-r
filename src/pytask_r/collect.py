@@ -75,7 +75,7 @@ def pytask_collect_task(
             )
             raise ValueError(msg)
 
-        config = session.config.for_plugin("r")
+        config = session.config
         mark = _parse_r_mark(
             mark=marks[0],
             default_options=config.get_value(OPTIONS),
