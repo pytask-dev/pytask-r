@@ -5,11 +5,10 @@ import textwrap
 import tomllib
 import warnings
 from typing import Any
-from typing import cast
 
 import pytest
+from pytask import Config
 from pytask import ExitCode
-from pytask import LegacyConfigDict
 from pytask import OptionKey
 from pytask import PytaskWarning
 from pytask import build
@@ -30,7 +29,7 @@ def test_default_plugin_config(tmp_path):
     assert session.config["plugins.r.suffix"] == ".json"
     assert session.config["plugins.r.options"] is None
 
-    view = cast("LegacyConfigDict", session.config).for_plugin("r")
+    view = session.config.for_plugin("r")
     serializer = OptionKey("serializer", namespace="r")
     assert serializer == "plugins.r.serializer"
     assert view.get_value(serializer) == "json"
@@ -63,7 +62,7 @@ def test_canonical_plugin_config(tmp_path):
     assert session.config["plugins.r.suffix"] == ".custom"
     assert session.config["plugins.r.options"] == ["--vanilla", "1"]
 
-    view = cast("LegacyConfigDict", session.config).for_plugin("r")
+    view = session.config.for_plugin("r")
     assert view.get_value("serializer") == "json"
     assert view.get_value("suffix") == ".custom"
     assert view.get_value("options") == ["--vanilla", "1"]
@@ -236,7 +235,7 @@ def test_options_are_converted_once(tmp_path, monkeypatch):
 
 
 def test_parse_config_does_not_rewrite_resolved_values():
-    config = LegacyConfigDict({"markers": {}})
+    config = Config({"markers": {}})
     options = ["--vanilla"]
     config["plugins.r.options"] = options
 

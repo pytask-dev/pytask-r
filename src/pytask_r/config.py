@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from typing import Any
 
+from pytask import Config
 from pytask import ConfigSchema
-from pytask import LegacyConfigDict
 from pytask import OptionKey
 from pytask import hookimpl
 
@@ -39,7 +39,7 @@ def pytask_config_schema(schema: ConfigSchema) -> None:
     """Register typed configuration options for pytask-r."""
     plugin_schema = schema.for_plugin("r")
     plugin_schema.add_option(
-        "serializer",
+        SERIALIZER,
         default="json",
         type=str,
         converter=_convert_r_serializer,
@@ -47,14 +47,14 @@ def pytask_config_schema(schema: ConfigSchema) -> None:
         aliases=("r_serializer",),
     )
     plugin_schema.add_option(
-        "suffix",
+        SUFFIX,
         default=".json",
         type=str,
         help="Default suffix for serialized R task data.",
         aliases=("r_suffix",),
     )
     plugin_schema.add_option(
-        "options",
+        OPTIONS,
         default=None,
         type=list,
         converter=_convert_r_options,
@@ -64,6 +64,6 @@ def pytask_config_schema(schema: ConfigSchema) -> None:
 
 
 @hookimpl
-def pytask_parse_config(config: LegacyConfigDict) -> None:
+def pytask_parse_config(config: Config) -> None:
     """Register the r marker."""
     config["markers"]["r"] = "Tasks which are executed with Rscript."

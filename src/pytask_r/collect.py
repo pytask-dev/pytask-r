@@ -6,9 +6,7 @@ import subprocess
 import warnings
 from pathlib import Path
 from typing import Any
-from typing import cast
 
-from pytask import LegacyConfigDict
 from pytask import Mark
 from pytask import NodeInfo
 from pytask import PathNode
@@ -65,7 +63,7 @@ def pytask_collect_task(
             )
             raise ValueError(msg)
 
-        config = cast("LegacyConfigDict", session.config).for_plugin("r")
+        config = session.config.for_plugin("r")
         mark = _parse_r_mark(
             mark=marks[0],
             default_options=config.get_value(OPTIONS),
