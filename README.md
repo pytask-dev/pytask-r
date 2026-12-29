@@ -254,7 +254,7 @@ will be removed in pytask 0.9. Run `pytask config migrate` to move them into
 
 ## Changes
 
-Consult the [release notes](CHANGES.md) to find out about what is new.
+Consult the [release notes](CHANGELOG.md) to find out about what is new.
 
 ## Developer
 

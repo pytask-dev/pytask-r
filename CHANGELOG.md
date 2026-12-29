@@ -7,6 +7,8 @@ releases are available on [PyPI](https://pypi.org/project/pytask-r) and
 
 ## Unreleased
 
+- {pull}`183` logs executed R commands at INFO instead of printing them and reports
+  script names, exit codes, and commands when external execution fails.
 - {pull}`164` raises the minimum supported Python version to 3.11.
 - Adopt pytask's typed configuration schema. `plugins.r.serializer`, `plugins.r.suffix`,
   and `plugins.r.options` are now configured in `[tool.pytask.plugins.r]`; the legacy
