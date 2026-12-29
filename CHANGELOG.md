@@ -7,6 +7,8 @@ releases are available on [PyPI](https://pypi.org/project/pytask-r) and
 
 ## Unreleased
 
+- {pull}`183` logs executed R commands at INFO instead of printing them and reports
+  script names, exit codes, and commands when external execution fails.
 - {pull}`164` raises the minimum supported Python version to 3.11.
 
 ## 0.4.2 - 2024-xx-xx

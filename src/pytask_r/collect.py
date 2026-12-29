@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import logging
+import shlex
 import subprocess
 import warnings
 from pathlib import Path
@@ -26,6 +28,8 @@ from pytask_r.serialization import SERIALIZERS
 from pytask_r.serialization import create_path_to_serialized
 from pytask_r.shared import r
 
+logger = logging.getLogger(__name__)
+
 
 def run_r_script(
     _script: Path,
@@ -35,8 +39,16 @@ def run_r_script(
 ) -> None:
     """Run an R script."""
     cmd = ["Rscript", _script.as_posix(), *_options, str(_serialized)]
-    print("Executing " + " ".join(cmd) + ".")  # noqa: T201
-    subprocess.run(cmd, check=True)  # noqa: S603
+    command = shlex.join(cmd)
+    logger.info("Executing %s.", command)
+    try:
+        subprocess.run(cmd, check=True)  # noqa: S603
+    except subprocess.CalledProcessError as error:
+        msg = (
+            f"{_script.name} failed with exit code {error.returncode}.\n\n"
+            f"Command:\n{command}"
+        )
+        raise RuntimeError(msg) from error
 
 
 @hookimpl

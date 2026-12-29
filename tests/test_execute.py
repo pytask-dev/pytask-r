@@ -1,5 +1,9 @@
 from __future__ import annotations
 
+import logging
+import shlex
+import subprocess
+import sys
 import textwrap
 from pathlib import Path
 
@@ -9,10 +13,265 @@ from pytask import Mark
 from pytask import Task
 from pytask import build
 from pytask import cli
+from pytask import console
 
+from pytask_r.collect import run_r_script
 from pytask_r.execute import pytask_execute_task_setup
 from tests.conftest import needs_rscript
 from tests.conftest import parametrize_parse_code_serializer_suffix
+
+
+def test_run_r_script_logs_quoted_command_without_printing(
+    tmp_path, monkeypatch, caplog, capsys
+):
+    script = tmp_path / "script.r"
+    serialized = tmp_path / "config.json"
+    options = ["--label", "two words", "quoted 'text'"]
+    calls = []
+
+    def fake_run(cmd, **kwargs):
+        calls.append((cmd, kwargs))
+
+    monkeypatch.setattr("pytask_r.collect.subprocess.run", fake_run)
+
+    with caplog.at_level(logging.INFO, logger="pytask_r.collect"):
+        run_r_script(script, options, serialized)
+
+    expected_cmd = ["Rscript", script.as_posix(), *options, str(serialized)]
+    expected_command = shlex.join(expected_cmd)
+    assert expected_command != " ".join(expected_cmd)
+    assert calls == [(expected_cmd, {"check": True})]
+    assert caplog.record_tuples == [
+        (
+            "pytask_r.collect",
+            logging.INFO,
+            f"Executing {expected_command}.",
+        )
+    ]
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert captured.err == ""
+
+
+def test_run_r_script_raises_runtime_error_from_called_process_error(
+    tmp_path, monkeypatch
+):
+    script = tmp_path / "script.r"
+    serialized = tmp_path / "config.json"
+    options = ["--label", "two words", "quoted 'text'"]
+    original_cmd = ["Rscript", script.as_posix(), *options, str(serialized)]
+    original_cmd_snapshot = list(original_cmd)
+    returncode = 3
+    error = subprocess.CalledProcessError(
+        returncode=returncode,
+        cmd=original_cmd,
+        output="stdout text",
+        stderr="stderr text",
+    )
+
+    def fake_run(cmd, **kwargs):
+        assert cmd == original_cmd
+        assert kwargs == {"check": True}
+        raise error
+
+    monkeypatch.setattr("pytask_r.collect.subprocess.run", fake_run)
+
+    with pytest.raises(RuntimeError) as exc_info:
+        run_r_script(script, options, serialized)
+
+    expected_message = (
+        f"script.r failed with exit code {returncode}.\n\n"
+        f"Command:\n{shlex.join(original_cmd)}"
+    )
+    assert str(exc_info.value) == expected_message
+    assert exc_info.value.__cause__ is error
+    assert error.returncode == returncode
+    assert error.cmd is original_cmd
+    assert error.cmd == original_cmd_snapshot
+    assert error.output == "stdout text"
+    assert error.stderr == "stderr text"
+
+
+def _prepare_failing_r_task(
+    project, monkeypatch, returncode=7, options=None, stderr_marker=None
+):
+    project.joinpath("script.r").touch()
+    mark_options = f", options={options!r}" if options is not None else ""
+    task_source = f"""
+    import pytask
+    from pathlib import Path
+
+    @pytask.mark.r(script=Path("script.r"){mark_options})
+    def task_run_r_script(produces=Path("out.txt")): ...
+    """
+    project.joinpath("task_dummy.py").write_text(textwrap.dedent(task_source))
+
+    monkeypatch.setattr(
+        "pytask_r.execute.shutil.which",
+        lambda x: "Rscript",  # noqa: ARG005
+    )
+
+    calls = []
+
+    def fake_run(cmd, **kwargs):
+        calls.append((cmd, kwargs))
+        assert kwargs == {"check": True}
+        if stderr_marker is not None:
+            sys.stderr.write(f"{stderr_marker}\n")
+        raise subprocess.CalledProcessError(returncode=returncode, cmd=cmd)
+
+    monkeypatch.setattr("pytask_r.collect.subprocess.run", fake_run)
+    return calls
+
+
+_MAX_CLI_WIDTH = 160
+_CLI_WIDTHS = [80, 160]
+_LONG_OPTION_VALUE = "two words with 'quotes'"
+_CLI_OPTIONS = ["--label", _LONG_OPTION_VALUE, "--vanilla"]
+_STDERR_MARKER = "SYNTHETIC_STDERR_TEXT"
+
+
+def _prepare_long_project_path(tmp_path):
+    project = tmp_path
+    index = 0
+    while len(project.as_posix()) <= _MAX_CLI_WIDTH:
+        project = project / f"nested-project-directory-{index:02d}"
+        index += 1
+    project.mkdir(parents=True)
+    assert len(project.as_posix()) > _MAX_CLI_WIDTH
+    return project
+
+
+def _build_cli_options():
+    command = cli.commands.get("build")
+    if command is None:
+        return set()
+    return {opt for param in command.params for opt in param.opts}
+
+
+@pytest.mark.skipif(
+    "--tb" not in _build_cli_options(),
+    reason="Installed pytask does not support --tb.",
+)
+@pytest.mark.parametrize("width", _CLI_WIDTHS)
+def test_run_r_script_failure_in_cli_w_tb_line(
+    runner, tmp_path, monkeypatch, capsys, width
+):
+    project = _prepare_long_project_path(tmp_path)
+    calls = _prepare_failing_r_task(
+        project,
+        monkeypatch,
+        options=_CLI_OPTIONS,
+        stderr_marker=_STDERR_MARKER,
+    )
+    monkeypatch.setattr(console, "width", width)
+
+    result = runner.invoke(cli, [project.as_posix(), "--tb=line"])
+
+    assert result.exit_code == ExitCode.FAILED
+    output = result.output
+    normalized = " ".join(output.split())
+    failure_lines = [
+        line
+        for line in output.splitlines()
+        if "script.r" in line and "failed with exit code 7" in line
+    ]
+    assert failure_lines
+    assert "Command:" not in output
+    assert "Rscript" not in output
+    assert "--label" not in output
+    assert "--vanilla" not in output
+    assert _LONG_OPTION_VALUE not in normalized
+    assert shlex.quote(_LONG_OPTION_VALUE) not in output
+    assert (project / "script.r").as_posix() not in output
+    assert "Captured" not in output
+    assert _STDERR_MARKER not in output
+    assert "Executing Rscript" not in normalized
+    assert len(calls) == 1
+    actual_cmd, actual_kwargs = calls[0]
+    assert actual_kwargs == {"check": True}
+    assert actual_cmd[:-1] == [
+        "Rscript",
+        (project / "script.r").as_posix(),
+        *_CLI_OPTIONS,
+    ]
+    assert Path(actual_cmd[-1]).is_relative_to(project)
+    assert capsys.readouterr().out == ""
+
+
+@pytest.mark.skipif(
+    "--tb" not in _build_cli_options(),
+    reason="Installed pytask does not support --tb.",
+)
+def test_run_r_script_failure_in_cli_w_tb_auto(runner, tmp_path, monkeypatch, capsys):
+    calls = _prepare_failing_r_task(
+        tmp_path,
+        monkeypatch,
+        options=_CLI_OPTIONS,
+        stderr_marker=_STDERR_MARKER,
+    )
+    monkeypatch.setattr(console, "width", 600)
+
+    result = runner.invoke(cli, [tmp_path.as_posix(), "--tb=auto"])
+
+    assert result.exit_code == ExitCode.FAILED
+    output = result.output
+    assert len(calls) == 1
+    actual_cmd, actual_kwargs = calls[0]
+    assert actual_kwargs == {"check": True}
+    expected_message = (
+        f"script.r failed with exit code 7.\n\nCommand:\n{shlex.join(actual_cmd)}"
+    )
+    assert expected_message in output
+    assert "CalledProcessError" in output
+    assert "Captured stderr" in output
+    assert _STDERR_MARKER in output
+    assert "Captured log" not in output
+    assert "Executing Rscript" not in output
+    assert capsys.readouterr().out == ""
+
+
+@pytest.mark.skipif(
+    "--tb" not in _build_cli_options(),
+    reason="Installed pytask does not support --tb.",
+)
+def test_run_r_script_failure_in_cli_w_native_traceback(
+    runner, tmp_path, monkeypatch, capsys
+):
+    _prepare_failing_r_task(tmp_path, monkeypatch)
+    monkeypatch.setattr(console, "width", 240)
+
+    result = runner.invoke(cli, [tmp_path.as_posix(), "--tb=native"])
+
+    assert result.exit_code == ExitCode.FAILED
+    normalized = " ".join(result.output.split())
+    assert "script.r" in normalized
+    assert "exit code 7" in normalized
+    assert "CalledProcessError" in normalized
+    assert "RuntimeError" in normalized
+    assert "Executing Rscript" not in normalized
+    assert capsys.readouterr().out == ""
+
+
+@pytest.mark.skipif(
+    not {"--log-level", "--show-capture"} <= _build_cli_options(),
+    reason="Installed pytask does not support log capture options.",
+)
+def test_run_r_script_log_command_in_cli_capture(runner, tmp_path, monkeypatch, capsys):
+    _prepare_failing_r_task(tmp_path, monkeypatch)
+    monkeypatch.setattr(console, "width", 240)
+
+    result = runner.invoke(
+        cli,
+        [tmp_path.as_posix(), "--log-level=INFO", "--show-capture=log"],
+    )
+
+    assert result.exit_code == ExitCode.FAILED
+    normalized = " ".join(result.output.split())
+    assert "Captured log" in normalized
+    assert "Executing Rscript" in normalized
+    assert "script.r" in normalized
+    assert capsys.readouterr().out == ""
 
 
 def test_pytask_execute_task_setup(monkeypatch):
