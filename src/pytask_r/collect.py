@@ -60,11 +60,12 @@ def pytask_collect_task(
             )
             raise ValueError(msg)
 
+        config = session.config.for_plugin("r")  # ty: ignore[missing-attribute]
         mark = _parse_r_mark(
             mark=marks[0],
-            default_options=session.config["r_options"],
-            default_serializer=session.config["r_serializer"],
-            default_suffix=session.config["r_suffix"],
+            default_options=config.get_value("r_options"),
+            default_serializer=config.get_value("r_serializer"),
+            default_suffix=config.get_value("r_suffix"),
         )
         script, options, _, suffix = r(**mark.kwargs)
 

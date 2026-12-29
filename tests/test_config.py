@@ -21,15 +21,15 @@ def test_default_plugin_config(tmp_path):
     session = build(paths=tmp_path)
     assert session.exit_code == ExitCode.OK
     assert session.config["plugins.r.r_serializer"] == "json"
-    assert session.config["r_serializer"] == "json"
     assert session.config["plugins.r.r_suffix"] == ".json"
-    assert session.config["r_suffix"] == ".json"
     assert session.config["plugins.r.r_options"] is None
-    assert session.config["r_options"] is None
 
     view = session.config.for_plugin("r")  # ty: ignore[missing-attribute]
     assert view.get_value("r_serializer") == "json"
     assert view.get_origin("r_serializer").layer == "default"
+    config_value = view.get_config_value("r_options")
+    assert config_value.key == "plugins.r.r_options"
+    assert config_value.value is None
 
 
 def test_canonical_plugin_config(tmp_path):
@@ -50,19 +50,26 @@ def test_canonical_plugin_config(tmp_path):
 
     assert session.exit_code == ExitCode.OK
     assert session.config["plugins.r.r_serializer"] == "json"
-    assert session.config["r_serializer"] == "json"
     assert session.config["plugins.r.r_suffix"] == ".custom"
-    assert session.config["r_suffix"] == ".custom"
     assert session.config["plugins.r.r_options"] == ["--vanilla", "1"]
-    assert session.config["r_options"] == ["--vanilla", "1"]
 
     view = session.config.for_plugin("r")  # ty: ignore[missing-attribute]
+    assert view.get_value("r_serializer") == "json"
+    assert view.get_value("r_suffix") == ".custom"
     assert view.get_value("r_options") == ["--vanilla", "1"]
     assert view.get_origin("r_options").layer == "file"
 
 
-def test_legacy_flat_plugin_config_warns_and_aliases_canonical(tmp_path):
-    tmp_path.joinpath("pyproject.toml").write_text(
+def test_legacy_flat_aliases_warn_and_mirror_into_compat_dict(tmp_path):
+    default_session = build(paths=tmp_path)
+    assert default_session.exit_code == ExitCode.OK
+    assert default_session.config["r_serializer"] == "json"
+    assert default_session.config["r_suffix"] == ".json"
+    assert default_session.config["r_options"] is None
+
+    legacy_dir = tmp_path / "legacy"
+    legacy_dir.mkdir()
+    legacy_dir.joinpath("pyproject.toml").write_text(
         textwrap.dedent(
             """
             [tool.pytask]
@@ -74,12 +81,15 @@ def test_legacy_flat_plugin_config_warns_and_aliases_canonical(tmp_path):
     )
 
     with pytest.warns(PytaskWarning) as records:
-        session = build(paths=tmp_path)
+        session = build(paths=legacy_dir)
 
     assert session.exit_code == ExitCode.OK
     assert session.config["plugins.r.r_serializer"] == "json"
     assert session.config["plugins.r.r_suffix"] == ".legacy"
     assert session.config["plugins.r.r_options"] == ["--no-save", "2"]
+    assert session.config["r_serializer"] == "json"
+    assert session.config["r_suffix"] == ".legacy"
+    assert session.config["r_options"] == ["--no-save", "2"]
     messages = [str(record.message) for record in records]
     assert any("plugins.r.r_serializer" in message for message in messages)
     assert any("plugins.r.r_suffix" in message for message in messages)
