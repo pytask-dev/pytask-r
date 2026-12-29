@@ -35,10 +35,10 @@ def r(
     serializer: Callable[Any, str] | None
         A function to serialize data for the task which accepts a dictionary with all
         the information. If the value is `None`, use either the value specified in the
-        configuration under ``plugins.r.r_serializer`` or fall back to ``"json"``.
+        configuration under ``plugins.r.serializer`` or fall back to ``"json"``.
     suffix: str | None
         A suffix for the serialized file. If the value is `None`, use either the value
-        specified in the configuration under ``plugins.r.r_suffix`` or fall back to
+        specified in the configuration under ``plugins.r.suffix`` or fall back to
         ``".json"``.
 
     """

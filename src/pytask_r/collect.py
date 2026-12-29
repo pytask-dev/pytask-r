@@ -6,7 +6,9 @@ import subprocess
 import warnings
 from pathlib import Path
 from typing import Any
+from typing import cast
 
+from pytask import LegacyConfigDict
 from pytask import Mark
 from pytask import NodeInfo
 from pytask import PathNode
@@ -22,6 +24,9 @@ from pytask import parse_dependencies_from_task_function
 from pytask import parse_products_from_task_function
 from pytask import remove_marks
 
+from pytask_r.config import OPTIONS
+from pytask_r.config import SERIALIZER
+from pytask_r.config import SUFFIX
 from pytask_r.serialization import SERIALIZERS
 from pytask_r.serialization import create_path_to_serialized
 from pytask_r.shared import r
@@ -60,12 +65,12 @@ def pytask_collect_task(
             )
             raise ValueError(msg)
 
-        config = session.config.for_plugin("r")  # ty: ignore[missing-attribute]
+        config = cast("LegacyConfigDict", session.config).for_plugin("r")
         mark = _parse_r_mark(
             mark=marks[0],
-            default_options=config.get_value("r_options"),
-            default_serializer=config.get_value("r_serializer"),
-            default_suffix=config.get_value("r_suffix"),
+            default_options=config.get_value(OPTIONS),
+            default_serializer=config.get_value(SERIALIZER),
+            default_suffix=config.get_value(SUFFIX),
         )
         script, options, _, suffix = r(**mark.kwargs)
 

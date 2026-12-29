@@ -10,7 +10,7 @@ classifiers = [
     "Programming Language :: R",
 ]
 requires-python = ">=3.11"
-dependencies = ["click", "pluggy>=1.0.0", "pytask>=0.4.5"]
+dependencies = ["click", "pluggy>=1.0.0", "pytask>=0.8.0"]
 dynamic = ["version"]
 
 [[project.authors]]
@@ -106,7 +106,7 @@ markers = [
 ]
 norecursedirs = [".idea", ".tox"]
 
-# Development only. After pytask 0.8 is released, raise the dependency minimum to
-# ``pytask>=0.8.0`` and remove this local source override before publishing.
+# Development only. Pin the unreleased core until pytask 0.8 is published; remove
+# this local source override before publishing.
 [tool.uv.sources]
 pytask = { git = "https://github.com/pytask-dev/pytask.git", rev = "20ee7faa789a48c5815afddf1ad8008e9f2d2da4" }

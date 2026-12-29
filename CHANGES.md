@@ -8,10 +8,11 @@ releases are available on [PyPI](https://pypi.org/project/pytask-r) and
 ## Unreleased
 
 - {pull}`164` raises the minimum supported Python version to 3.11.
-- Adopt pytask's typed configuration schema. `r_serializer`, `r_suffix` and `r_options`
-  are now configured in `[tool.pytask.plugins.r]`; the legacy flat keys remain supported
-  as deprecated aliases in pytask 0.8 and will be removed in pytask 0.9. They can be
-  moved with `pytask config migrate`.
+- Adopt pytask's typed configuration schema. `plugins.r.serializer`, `plugins.r.suffix`,
+  and `plugins.r.options` are now configured in `[tool.pytask.plugins.r]`; the legacy
+  flat keys `r_serializer`, `r_suffix`, and `r_options` remain supported as deprecated
+  aliases in pytask 0.8 and will be removed in pytask 0.9. They can be moved with
+  `pytask config migrate`. Requires `pytask>=0.8.0`.
 
 ## 0.4.2 - 2024-xx-xx
 

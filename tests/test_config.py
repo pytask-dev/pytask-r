@@ -4,12 +4,18 @@ import json
 import textwrap
 import tomllib
 import warnings
+from typing import Any
+from typing import cast
 
 import pytest
 from pytask import ExitCode
+from pytask import LegacyConfigDict
+from pytask import OptionKey
 from pytask import PytaskWarning
 from pytask import build
 from pytask import cli
+
+import pytask_r.config as r_config
 
 
 def test_marker_is_configured(tmp_path):
@@ -20,15 +26,19 @@ def test_marker_is_configured(tmp_path):
 def test_default_plugin_config(tmp_path):
     session = build(paths=tmp_path)
     assert session.exit_code == ExitCode.OK
-    assert session.config["plugins.r.r_serializer"] == "json"
-    assert session.config["plugins.r.r_suffix"] == ".json"
-    assert session.config["plugins.r.r_options"] is None
+    assert session.config["plugins.r.serializer"] == "json"
+    assert session.config["plugins.r.suffix"] == ".json"
+    assert session.config["plugins.r.options"] is None
 
-    view = session.config.for_plugin("r")  # ty: ignore[missing-attribute]
-    assert view.get_value("r_serializer") == "json"
-    assert view.get_origin("r_serializer").layer == "default"
-    config_value = view.get_config_value("r_options")
-    assert config_value.key == "plugins.r.r_options"
+    view = cast("LegacyConfigDict", session.config).for_plugin("r")
+    serializer = OptionKey("serializer", namespace="r")
+    assert serializer == "plugins.r.serializer"
+    assert view.get_value(serializer) == "json"
+    origin = view.get_origin(serializer)
+    assert origin is not None
+    assert origin.layer == "default"
+    config_value = view.get_config_value("options")
+    assert config_value.key == "plugins.r.options"
     assert config_value.value is None
 
 
@@ -37,9 +47,9 @@ def test_canonical_plugin_config(tmp_path):
         textwrap.dedent(
             """
             [tool.pytask.plugins.r]
-            r_serializer = "json"
-            r_suffix = ".custom"
-            r_options = ["--vanilla", 1]
+            serializer = "json"
+            suffix = ".custom"
+            options = ["--vanilla", 1]
             """
         )
     )
@@ -49,15 +59,17 @@ def test_canonical_plugin_config(tmp_path):
         session = build(paths=tmp_path)
 
     assert session.exit_code == ExitCode.OK
-    assert session.config["plugins.r.r_serializer"] == "json"
-    assert session.config["plugins.r.r_suffix"] == ".custom"
-    assert session.config["plugins.r.r_options"] == ["--vanilla", "1"]
+    assert session.config["plugins.r.serializer"] == "json"
+    assert session.config["plugins.r.suffix"] == ".custom"
+    assert session.config["plugins.r.options"] == ["--vanilla", "1"]
 
-    view = session.config.for_plugin("r")  # ty: ignore[missing-attribute]
-    assert view.get_value("r_serializer") == "json"
-    assert view.get_value("r_suffix") == ".custom"
-    assert view.get_value("r_options") == ["--vanilla", "1"]
-    assert view.get_origin("r_options").layer == "file"
+    view = cast("LegacyConfigDict", session.config).for_plugin("r")
+    assert view.get_value("serializer") == "json"
+    assert view.get_value("suffix") == ".custom"
+    assert view.get_value("options") == ["--vanilla", "1"]
+    origin = view.get_origin("options")
+    assert origin is not None
+    assert origin.layer == "file"
 
 
 def test_legacy_flat_aliases_warn_and_mirror_into_compat_dict(tmp_path):
@@ -84,16 +96,16 @@ def test_legacy_flat_aliases_warn_and_mirror_into_compat_dict(tmp_path):
         session = build(paths=legacy_dir)
 
     assert session.exit_code == ExitCode.OK
-    assert session.config["plugins.r.r_serializer"] == "json"
-    assert session.config["plugins.r.r_suffix"] == ".legacy"
-    assert session.config["plugins.r.r_options"] == ["--no-save", "2"]
+    assert session.config["plugins.r.serializer"] == "json"
+    assert session.config["plugins.r.suffix"] == ".legacy"
+    assert session.config["plugins.r.options"] == ["--no-save", "2"]
     assert session.config["r_serializer"] == "json"
     assert session.config["r_suffix"] == ".legacy"
     assert session.config["r_options"] == ["--no-save", "2"]
     messages = [str(record.message) for record in records]
-    assert any("plugins.r.r_serializer" in message for message in messages)
-    assert any("plugins.r.r_suffix" in message for message in messages)
-    assert any("plugins.r.r_options" in message for message in messages)
+    assert any("plugins.r.serializer" in message for message in messages)
+    assert any("plugins.r.suffix" in message for message in messages)
+    assert any("plugins.r.options" in message for message in messages)
 
 
 def test_invalid_serializer_is_rejected(tmp_path, runner):
@@ -101,14 +113,14 @@ def test_invalid_serializer_is_rejected(tmp_path, runner):
         textwrap.dedent(
             """
             [tool.pytask.plugins.r]
-            r_serializer = "unknown"
+            serializer = "unknown"
             """
         )
     )
 
     result = runner.invoke(cli, [tmp_path.as_posix()])
     assert result.exit_code == ExitCode.CONFIGURATION_FAILED
-    assert "r_serializer" in result.output
+    assert "plugins.r.serializer" in result.output
     assert "not one of" in result.output
 
 
@@ -117,14 +129,14 @@ def test_invalid_options_are_rejected(tmp_path, runner):
         textwrap.dedent(
             """
             [tool.pytask.plugins.r]
-            r_options = "--vanilla"
+            options = "--vanilla"
             """
         )
     )
 
     result = runner.invoke(cli, [tmp_path.as_posix()])
     assert result.exit_code == ExitCode.CONFIGURATION_FAILED
-    assert "r_options" in result.output
+    assert "plugins.r.options" in result.output
     assert "not a list" in result.output
 
 
@@ -134,9 +146,9 @@ def test_override_updates_canonical_plugin_config(runner):
         [
             "config",
             "show",
-            "plugins.r.r_options",
+            "plugins.r.options",
             "-O",
-            'plugins.r.r_options=["--vanilla"]',
+            'plugins.r.options=["--vanilla"]',
             "--origin",
             "--format",
             "json",
@@ -144,9 +156,32 @@ def test_override_updates_canonical_plugin_config(runner):
     )
     assert result.exit_code == ExitCode.OK, result.output
     entries = json.loads(result.output)["values"]
-    assert entries[0]["key"] == "plugins.r.r_options"
+    assert entries[0]["key"] == "plugins.r.options"
     assert entries[0]["value"] == ["--vanilla"]
     assert entries[0]["origin"].startswith("override:")
+
+
+def test_programmatic_canonical_and_legacy_values(tmp_path):
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", PytaskWarning)
+        session = build(
+            paths=tmp_path,
+            **{
+                "plugins.r.options": ["--no-save"],
+                "plugins.r.suffix": ".custom",
+            },
+        )
+
+    assert session.exit_code == ExitCode.OK
+    assert session.config["plugins.r.options"] == ["--no-save"]
+    assert session.config["plugins.r.suffix"] == ".custom"
+
+    with pytest.warns(PytaskWarning, match="plugins.r.suffix"):
+        legacy_session = build(paths=tmp_path, r_suffix=".legacy")
+
+    assert legacy_session.exit_code == ExitCode.OK
+    assert legacy_session.config["plugins.r.suffix"] == ".legacy"
+    assert legacy_session.config["r_suffix"] == ".legacy"
 
 
 def test_describe_r_plugin_options(runner):
@@ -157,22 +192,58 @@ def test_describe_r_plugin_options(runner):
     assert result.exit_code == ExitCode.OK, result.output
     options = {option["key"]: option for option in json.loads(result.output)["options"]}
     assert set(options) == {
-        "plugins.r.r_serializer",
-        "plugins.r.r_suffix",
-        "plugins.r.r_options",
+        "plugins.r.serializer",
+        "plugins.r.suffix",
+        "plugins.r.options",
     }
-    serializer = options["plugins.r.r_serializer"]
+    serializer = options["plugins.r.serializer"]
     assert serializer["default"] == "json"
     assert serializer["commands"] == ["*"]
     assert serializer["aliases"] == ["r_serializer"]
     assert serializer["plugin"] == "r"
     assert serializer["cli_option"] is None
-    suffix = options["plugins.r.r_suffix"]
+    suffix = options["plugins.r.suffix"]
     assert suffix["default"] == ".json"
     assert suffix["aliases"] == ["r_suffix"]
-    options_ = options["plugins.r.r_options"]
+    options_ = options["plugins.r.options"]
     assert options_["default"] is None
     assert options_["aliases"] == ["r_options"]
+
+
+def test_options_are_converted_once(tmp_path, monkeypatch):
+    calls: list[tuple[Any, str]] = []
+    convert = r_config._convert_r_options  # noqa: SLF001
+
+    def counting_converter(value: Any, layer: str) -> list[str] | None:
+        calls.append((value, layer))
+        return convert(value, layer)
+
+    monkeypatch.setattr(r_config, "_convert_r_options", counting_converter)
+    tmp_path.joinpath("pyproject.toml").write_text(
+        textwrap.dedent(
+            """
+            [tool.pytask.plugins.r]
+            options = ["--vanilla", 1]
+            """
+        )
+    )
+
+    session = build(paths=tmp_path)
+
+    assert session.exit_code == ExitCode.OK
+    assert session.config["plugins.r.options"] == ["--vanilla", "1"]
+    assert len(calls) == 1
+
+
+def test_parse_config_does_not_rewrite_resolved_values():
+    config = LegacyConfigDict({"markers": {}})
+    options = ["--vanilla"]
+    config["plugins.r.options"] = options
+
+    r_config.pytask_parse_config(config)
+
+    assert config["markers"]["r"] == "Tasks which are executed with Rscript."
+    assert config["plugins.r.options"] is options
 
 
 def test_config_migrate_moves_r_options_into_plugin_table(tmp_path, runner):
@@ -199,9 +270,9 @@ def test_config_migrate_moves_r_options_into_plugin_table(tmp_path, runner):
     assert "r_suffix" not in pytask
     assert "r_options" not in pytask
     assert pytask["plugins"]["r"] == {
-        "r_serializer": "json",
-        "r_suffix": ".json",
-        "r_options": ["--vanilla"],
+        "serializer": "json",
+        "suffix": ".json",
+        "options": ["--vanilla"],
     }
 
     build_result = runner.invoke(cli, [str(tmp_path), "-c", str(path)])
