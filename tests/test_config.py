@@ -158,12 +158,12 @@ def test_describe_r_plugin_options(runner):
 
 
 def test_options_are_converted_once(tmp_path, monkeypatch):
-    calls: list[tuple[Any, str]] = []
+    calls: list[Any] = []
     convert = r_config._convert_r_options  # noqa: SLF001
 
-    def counting_converter(value: Any, layer: str) -> list[str] | None:
-        calls.append((value, layer))
-        return convert(value, layer)
+    def counting_converter(value: Any) -> list[str] | None:
+        calls.append(value)
+        return convert(value)
 
     monkeypatch.setattr(
         r_config, "OPTIONS", replace(r_config.OPTIONS, converter=counting_converter)
