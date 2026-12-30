@@ -230,3 +230,8 @@ def test_config_migrate_moves_r_options_into_plugin_table(tmp_path, runner):
     second = runner.invoke(cli, ["config", "migrate", "-c", str(path)])
     assert second.exit_code == ExitCode.OK, second.output
     assert "Nothing to migrate." in second.output
+
+
+def test_suffix_rejects_non_string_values(tmp_path):
+    session = build(paths=tmp_path, **{"plugins.r.suffix": 123})
+    assert session.exit_code == ExitCode.CONFIGURATION_FAILED
