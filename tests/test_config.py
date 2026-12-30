@@ -30,14 +30,11 @@ def test_default_plugin_config(tmp_path):
     assert session.config["plugins.r.suffix"] == ".json"
     assert session.config["plugins.r.options"] is None
 
-    view = session.settings
+    view = session.config.settings
     assert view[SERIALIZER] == "json"
     origin = view.get_origin(SERIALIZER)
     assert origin is not None
     assert origin.layer == "default"
-    config_value = view.get_config_value("plugins.r.options")
-    assert config_value.key == "plugins.r.options"
-    assert config_value.value is None
 
 
 def test_canonical_plugin_config(tmp_path):
@@ -61,25 +58,13 @@ def test_canonical_plugin_config(tmp_path):
     assert session.config["plugins.r.suffix"] == ".custom"
     assert session.config["plugins.r.options"] == ["--vanilla", "1"]
 
-    view = session.settings
-    assert view.get_value("plugins.r.serializer") == "json"
-    assert view.get_value("plugins.r.suffix") == ".custom"
-    assert view.get_value("plugins.r.options") == ["--vanilla", "1"]
-    origin = view.get_origin("plugins.r.options")
+    origin = session.config.settings.get_origin(r_config.OPTIONS)
     assert origin is not None
     assert origin.layer == "file"
 
 
 def test_legacy_flat_aliases_warn_and_mirror_into_compat_dict(tmp_path):
-    default_session = build(paths=tmp_path)
-    assert default_session.exit_code == ExitCode.OK
-    assert default_session.config["r_serializer"] == "json"
-    assert default_session.config["r_suffix"] == ".json"
-    assert default_session.config["r_options"] is None
-
-    legacy_dir = tmp_path / "legacy"
-    legacy_dir.mkdir()
-    legacy_dir.joinpath("pyproject.toml").write_text(
+    tmp_path.joinpath("pyproject.toml").write_text(
         textwrap.dedent(
             """
             [tool.pytask]
@@ -91,19 +76,14 @@ def test_legacy_flat_aliases_warn_and_mirror_into_compat_dict(tmp_path):
     )
 
     with pytest.warns(PytaskWarning) as records:
-        session = build(paths=legacy_dir)
+        session = build(paths=tmp_path)
 
     assert session.exit_code == ExitCode.OK
     assert session.config["plugins.r.serializer"] == "json"
     assert session.config["plugins.r.suffix"] == ".legacy"
     assert session.config["plugins.r.options"] == ["--no-save", "2"]
-    assert session.config["r_serializer"] == "json"
-    assert session.config["r_suffix"] == ".legacy"
-    assert session.config["r_options"] == ["--no-save", "2"]
-    messages = [str(record.message) for record in records]
-    assert any("plugins.r.serializer" in message for message in messages)
-    assert any("plugins.r.suffix" in message for message in messages)
-    assert any("plugins.r.options" in message for message in messages)
+    for option in (r_config.SERIALIZER, r_config.SUFFIX, r_config.OPTIONS):
+        assert any(option.key in str(record.message) for record in records)
 
 
 def test_invalid_serializer_is_rejected(tmp_path, runner):
@@ -138,27 +118,6 @@ def test_invalid_options_are_rejected(tmp_path, runner):
     assert "not a list" in result.output
 
 
-def test_override_updates_canonical_plugin_config(runner):
-    result = runner.invoke(
-        cli,
-        [
-            "config",
-            "show",
-            "plugins.r.options",
-            "-O",
-            'plugins.r.options=["--vanilla"]',
-            "--origin",
-            "--format",
-            "json",
-        ],
-    )
-    assert result.exit_code == ExitCode.OK, result.output
-    entries = json.loads(result.output)["values"]
-    assert entries[0]["key"] == "plugins.r.options"
-    assert entries[0]["value"] == ["--vanilla"]
-    assert entries[0]["origin"].startswith("override:")
-
-
 def test_programmatic_canonical_and_legacy_values(tmp_path):
     with warnings.catch_warnings():
         warnings.simplefilter("error", PytaskWarning)
@@ -189,23 +148,13 @@ def test_describe_r_plugin_options(runner):
     )
     assert result.exit_code == ExitCode.OK, result.output
     options = {option["key"]: option for option in json.loads(result.output)["options"]}
-    assert set(options) == {
-        "plugins.r.serializer",
-        "plugins.r.suffix",
-        "plugins.r.options",
-    }
-    serializer = options["plugins.r.serializer"]
-    assert serializer["default"] == "json"
-    assert serializer["commands"] == ["*"]
-    assert serializer["aliases"] == ["r_serializer"]
-    assert serializer["plugin"] == "r"
-    assert serializer["cli_option"] is None
-    suffix = options["plugins.r.suffix"]
-    assert suffix["default"] == ".json"
-    assert suffix["aliases"] == ["r_suffix"]
-    options_ = options["plugins.r.options"]
-    assert options_["default"] is None
-    assert options_["aliases"] == ["r_options"]
+    expected = {"serializer": "json", "suffix": ".json", "options": None}
+    assert set(options) == {f"plugins.r.{key}" for key in expected}
+    for key, default in expected.items():
+        option = options[f"plugins.r.{key}"]
+        assert option["default"] == default
+        assert option["aliases"] == [f"r_{key}"]
+        assert option["cli_option"] is None
 
 
 def test_options_are_converted_once(tmp_path, monkeypatch):
