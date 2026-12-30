@@ -77,4 +77,3 @@ unused-ignore-comment = "ignore"
 [tool.pytest]
 ini_options.testpaths = [ "tests" ]
 ini_options.norecursedirs = [ ".idea", ".tox" ]
-ini_options.markers = []
