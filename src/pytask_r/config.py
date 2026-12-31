@@ -20,11 +20,15 @@ def _convert_r_serializer(value: Any) -> str:
     return value
 
 
-def _convert_r_options(value: Any) -> list[str] | None:
+def _convert_options(value: Any) -> list[str] | None:
     """Validate and normalize the default Rscript options."""
     if value is None:
         return None
     if isinstance(value, list):
+        for index, item in enumerate(value):
+            if not isinstance(item, (str, int, float)):
+                msg = f"Expected a string or number at index {index}."
+                raise TypeError(msg)
         return list(map(str, value))
     msg = f"'plugins.r.options' is {value} and not a list."
     raise ValueError(msg)
@@ -46,7 +50,7 @@ SUFFIX = Option[str](
 OPTIONS = Option[list[str] | None](
     "plugins.r.options",
     default=None,
-    converter=_convert_r_options,
+    converter=_convert_options,
     help="Default command-line options passed to Rscript.",
     aliases=("r_options",),
 )

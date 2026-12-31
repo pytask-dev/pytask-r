@@ -102,12 +102,20 @@ def test_invalid_serializer_is_rejected(tmp_path, runner):
     assert "not one of" in result.output
 
 
-def test_invalid_options_are_rejected(tmp_path, runner):
+@pytest.mark.parametrize(
+    ("value", "reason"),
+    [
+        ('"--vanilla"', "not a list"),
+        ("[{oops = 3}]", "index 0"),
+        ('["--vanilla", [2]]', "index 1"),
+    ],
+)
+def test_invalid_options_are_rejected(tmp_path, runner, value, reason):
     tmp_path.joinpath("pyproject.toml").write_text(
         textwrap.dedent(
-            """
+            f"""
             [tool.pytask.plugins.r]
-            options = "--vanilla"
+            options = {value}
             """
         )
     )
@@ -115,7 +123,7 @@ def test_invalid_options_are_rejected(tmp_path, runner):
     result = runner.invoke(cli, [tmp_path.as_posix()])
     assert result.exit_code == ExitCode.CONFIGURATION_FAILED
     assert "plugins.r.options" in result.output
-    assert "not a list" in result.output
+    assert reason in result.output
 
 
 def test_programmatic_canonical_and_legacy_values(tmp_path):
@@ -159,7 +167,8 @@ def test_describe_r_plugin_options(runner):
 
 def test_options_are_converted_once(tmp_path, monkeypatch):
     calls: list[Any] = []
-    convert = r_config._convert_r_options  # noqa: SLF001
+    convert = r_config.OPTIONS.converter
+    assert convert is not None
 
     def counting_converter(value: Any) -> list[str] | None:
         calls.append(value)
