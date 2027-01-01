@@ -30,7 +30,7 @@ def test_default_plugin_config(tmp_path):
     assert session.config["plugins.r.suffix"] == ".json"
     assert session.config["plugins.r.options"] is None
 
-    view = session.config.settings
+    view = session.config
     assert view[SERIALIZER] == "json"
     origin = view.get_origin(SERIALIZER)
     assert origin is not None
