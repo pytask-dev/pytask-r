@@ -248,8 +248,9 @@ options = ["--vanilla"]
 ```
 
 The legacy flat keys (`r_serializer`, `r_suffix`, `r_options`) in `[tool.pytask]` or
-`[tool.pytask.ini_options]` still work in pytask 0.8, but emit a deprecation warning and. Run `pytask config migrate` to move them into
-`[tool.pytask.plugins.r]` as `serializer`, `suffix`, and `options`.
+`[tool.pytask.ini_options]` still work in pytask 0.8, but emit a deprecation warning
+and. Run `pytask config migrate` to move them into `[tool.pytask.plugins.r]` as
+`serializer`, `suffix`, and `options`.
 
 ## Changes
 
