@@ -161,7 +161,7 @@ def test_describe_r_plugin_options(runner):
     for key, default in expected.items():
         option = options[f"plugins.r.{key}"]
         assert option["default"] == default
-        assert option["aliases"] == [f"r_{key}"]
+        assert option["deprecated_aliases"] == [f"r_{key}"]
         assert option["cli_option"] is None
 
 
