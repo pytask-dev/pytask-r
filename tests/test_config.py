@@ -58,7 +58,7 @@ def test_canonical_plugin_config(tmp_path):
     assert session.config["plugins.r.suffix"] == ".custom"
     assert session.config["plugins.r.options"] == ["--vanilla", "1"]
 
-    origin = session.config.settings.get_origin(r_config.OPTIONS)
+    origin = session.config.get_origin(r_config.OPTIONS)
     assert origin is not None
     assert origin.layer == "file"
 

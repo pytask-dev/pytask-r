@@ -39,25 +39,25 @@ SERIALIZER = Option[str](
     default="json",
     converter=_convert_r_serializer,
     help="Default serializer for serialized R task data.",
-    aliases=("r_serializer",),
+    deprecated_aliases=("r_serializer",),
 )
 SUFFIX = Option[str](
     "plugins.r.suffix",
     default=".json",
     help="Default suffix for serialized R task data.",
-    aliases=("r_suffix",),
+    deprecated_aliases=("r_suffix",),
 )
 OPTIONS = Option[list[str] | None](
     "plugins.r.options",
     default=None,
     converter=_convert_options,
     help="Default command-line options passed to Rscript.",
-    aliases=("r_options",),
+    deprecated_aliases=("r_options",),
 )
 
 
 @hookimpl
-def pytask_config_schema(schema: ConfigSchema) -> None:
+def pytask_register_config_options(schema: ConfigSchema) -> None:
     """Register typed configuration options for pytask-r."""
     schema.register(SERIALIZER, SUFFIX, OPTIONS)
 
