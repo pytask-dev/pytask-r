@@ -24,6 +24,9 @@ from pytask import parse_dependencies_from_task_function
 from pytask import parse_products_from_task_function
 from pytask import remove_marks
 
+from pytask_r.config import OPTIONS
+from pytask_r.config import SERIALIZER
+from pytask_r.config import SUFFIX
 from pytask_r.serialization import SERIALIZERS
 from pytask_r.serialization import create_path_to_serialized
 from pytask_r.shared import r
@@ -72,11 +75,12 @@ def pytask_collect_task(
             )
             raise ValueError(msg)
 
+        config = session.config
         mark = _parse_r_mark(
             mark=marks[0],
-            default_options=session.config["r_options"],
-            default_serializer=session.config["r_serializer"],
-            default_suffix=session.config["r_suffix"],
+            default_options=config[OPTIONS],
+            default_serializer=config[SERIALIZER],
+            default_suffix=config[SUFFIX],
         )
         script, options, _, suffix = r(**mark.kwargs)
 

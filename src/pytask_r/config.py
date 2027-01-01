@@ -4,31 +4,65 @@ from __future__ import annotations
 
 from typing import Any
 
+from pytask import Config
+from pytask import ConfigSchema
+from pytask import Option
 from pytask import hookimpl
 
 from pytask_r.serialization import SERIALIZERS
 
 
-@hookimpl
-def pytask_parse_config(config: dict[str, Any]) -> None:
-    """Register the r marker."""
-    config["markers"]["r"] = "Tasks which are executed with Rscript."
-    config["r_serializer"] = config.get("r_serializer", "json")
-    if config["r_serializer"] not in SERIALIZERS:
-        msg = (
-            f"'r_serializer' is {config['r_serializer']} and not one of "
-            f"{list(SERIALIZERS)}."
-        )
+def _convert_r_serializer(value: Any) -> str:
+    """Validate the configured default serializer."""
+    if not isinstance(value, str) or value not in SERIALIZERS:
+        msg = f"'plugins.r.serializer' is {value} and not one of {list(SERIALIZERS)}."
         raise ValueError(msg)
-    config["r_suffix"] = config.get("r_suffix", ".json")
-    config["r_options"] = _parse_value_or_whitespace_option(config.get("r_options"))
+    return value
 
 
-def _parse_value_or_whitespace_option(value: Any) -> list[str] | None:
-    """Parse option which can hold a single value or values separated by new lines."""
+def _convert_options(value: Any) -> list[str] | None:
+    """Validate and normalize the default Rscript options."""
     if value is None:
         return None
     if isinstance(value, list):
+        for index, item in enumerate(value):
+            if not isinstance(item, (str, int, float)):
+                msg = f"Expected a string or number at index {index}."
+                raise TypeError(msg)
         return list(map(str, value))
-    msg = f"'r_options' is {value} and not a list."
+    msg = f"'plugins.r.options' is {value} and not a list."
     raise ValueError(msg)
+
+
+SERIALIZER = Option[str](
+    "plugins.r.serializer",
+    default="json",
+    converter=_convert_r_serializer,
+    help="Default serializer for serialized R task data.",
+    deprecated_aliases=("r_serializer",),
+)
+SUFFIX = Option[str](
+    "plugins.r.suffix",
+    default=".json",
+    help="Default suffix for serialized R task data.",
+    deprecated_aliases=("r_suffix",),
+)
+OPTIONS = Option[list[str] | None](
+    "plugins.r.options",
+    default=None,
+    converter=_convert_options,
+    help="Default command-line options passed to Rscript.",
+    deprecated_aliases=("r_options",),
+)
+
+
+@hookimpl
+def pytask_register_config_options(schema: ConfigSchema) -> None:
+    """Register typed configuration options for pytask-r."""
+    schema.register(SERIALIZER, SUFFIX, OPTIONS)
+
+
+@hookimpl
+def pytask_parse_config(config: Config) -> None:
+    """Register the r marker."""
+    config["markers"]["r"] = "Tasks which are executed with Rscript."

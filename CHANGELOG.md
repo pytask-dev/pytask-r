@@ -7,9 +7,19 @@ releases are available on [PyPI](https://pypi.org/project/pytask-r) and
 
 ## Unreleased
 
+- [#182](https://github.com/pytask-dev/pytask-r/pull/182) updates the configuration
+  registration API and deprecated aliases.
+
 - {pull}`183` logs executed R commands at INFO instead of printing them and reports
   script names, exit codes, and commands when external execution fails.
+
 - {pull}`164` raises the minimum supported Python version to 3.11.
+
+- Adopt pytask's typed configuration schema. `plugins.r.serializer`, `plugins.r.suffix`,
+  and `plugins.r.options` are now configured in `[tool.pytask.plugins.r]`; the legacy
+  flat keys `r_serializer`, `r_suffix`, and `r_options` remain supported as deprecated
+  aliases in pytask 0.8. They can be moved with `pytask config migrate`. Requires
+  `pytask>=0.8.0`.
 
 ## 0.4.2 - 2024-xx-xx
 

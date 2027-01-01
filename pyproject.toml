@@ -23,7 +23,7 @@ classifiers = [
   "Programming Language :: R",
 ]
 dynamic = [ "version" ]
-dependencies = [ "click", "pluggy>=1", "pytask>=0.4.5" ]
+dependencies = [ "click", "pluggy>=1", "pytask>=0.8" ]
 urls.Changelog = "https://github.com/pytask-dev/pytask-r/blob/main/CHANGELOG.md"
 urls.Documentation = "https://github.com/pytask-dev/pytask-r"
 urls.Github = "https://github.com/pytask-dev/pytask-r"
@@ -43,6 +43,10 @@ build.targets.wheel.exclude = [ "tests" ]
 build.targets.sdist.exclude = [ "tests" ]
 build.targets.sdist.only-packages = true
 build.targets.wheel.only-packages = true
+
+[tool.uv]
+# Remove the development pin when pytask 0.8 is released.
+sources.pytask = { git = "https://github.com/pytask-dev/pytask.git", rev = "4dbfa8464c8f41e1a9486e178dec929b070e3d7a" }
 
 [tool.ruff]
 fix = true
