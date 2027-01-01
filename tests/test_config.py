@@ -167,12 +167,10 @@ def test_describe_r_plugin_options(runner):
 
 def test_options_are_converted_once(tmp_path, monkeypatch):
     calls: list[Any] = []
-    convert = r_config.OPTIONS.converter
-    assert convert is not None
 
     def counting_converter(value: Any) -> list[str] | None:
         calls.append(value)
-        return convert(value)
+        return r_config._convert_options(value)  # noqa: SLF001
 
     monkeypatch.setattr(
         r_config, "OPTIONS", replace(r_config.OPTIONS, converter=counting_converter)
